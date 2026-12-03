@@ -1,5 +1,9 @@
 # Changelog
 
+## 10.11 (2026-12-03)
+- #### Added
+  - `LogTransformer`: name your implementation in the Cucumber property `cucumber.jutils.scenario.log.transformer` and every line written through `ScenarioUtils.log` passes through it, e.g. to mask passwords. The class is created by Guice, so it can inject `ScenarioVars` and other objects. See Readme §3.13.
+
 ## 10.10 (2026-11-26)
 - #### Changed
   - Update dependencies (jtest-utils 7.9, json-compare 8.9): assertion messages end with JUnit's ` ==> expected: <...> but was: <...>` suffix again, instead of the `EXPECTED` / `BUT WAS` labels of 10.7 to 10.9. IntelliJ runs Cucumber 7+ scenarios through Cucumber's TeamCity formatter, which gives the "Click to see difference" link only from the message text, and this is the layout it is built for. It is the one part of the message that is not Markdown safe.

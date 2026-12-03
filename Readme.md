@@ -36,7 +36,8 @@ Scenario: Say hello
    [nested values](#35-read-nested-values), [expressions](#36-compute-values-with-expressions),
    [built-in variables](#37-built-in-variables), [templates](#38-templates-variables-that-use-later-variables),
    [dates](#39-dates-and-times), [waits and comments](#310-wait-comment-and-group-steps),
-   [your own steps](#311-use-variables-in-your-own-steps), [HTTP responses](#312-check-http-responses)
+   [your own steps](#311-use-variables-in-your-own-steps), [HTTP responses](#312-check-http-responses),
+   [masking logs](#313-change-or-mask-logged-text)
 4. [Reference](#4-reference)
 5. [Troubleshooting](#5-troubleshooting)
 6. [Related projects](#6-related-projects)
@@ -701,6 +702,52 @@ differs. To check that one part does **not** match, pass `DO_NOT_MATCH_HTTP_RESP
 The [Cucumber JUtils Tutorial](https://github.com/fslev/cucumber-jutils-tutorial) has the complete version of this,
 with Apache HttpClient, retrying until the response matches, and deleting the data it created.
 
+### 3.13 Change or mask logged text
+
+Every line that Cucumber JUtils writes to the scenario report goes through `ScenarioUtils.log`: the `var` steps,
+the `[util] Match` steps, SpEL results and your own `scenarioUtils.log(...)` calls. To change those lines, for example to
+hide passwords, implement `LogTransformer`:
+
+```java
+package com.example.steps;
+
+import com.cucumber.utils.context.LogTransformer;
+import com.cucumber.utils.context.vars.ScenarioVars;
+import com.google.inject.Inject;
+import io.cucumber.guice.ScenarioScoped;
+
+// Replaces the value of every variable whose name contains "password" with ***
+@ScenarioScoped
+public class MaskPasswords implements LogTransformer {
+
+    @Inject
+    private ScenarioVars scenarioVars;
+
+    @Override
+    public String transform(String text) {
+        for (String name : scenarioVars.nameSet()) {
+            if (name.toLowerCase().contains("password") && scenarioVars.get(name) instanceof String value) {
+                text = text.replace(value, "***");
+            }
+        }
+        return text;
+    }
+}
+```
+
+Then name the class in `src/test/resources/cucumber.properties`, or pass it with `-D` or an environment variable:
+
+```properties
+cucumber.jutils.scenario.log.transformer=com.example.steps.MaskPasswords
+```
+
+- Cucumber JUtils reads this property the way Cucumber itself does, so `junit-platform.properties` is **not** read for it.
+- Guice creates the class, so it can `@Inject` other objects and be `@ScenarioScoped`. It's created at the first logged
+  line of each scenario.
+- Lines that the transformer logs itself while it runs are dropped, so it can safely read variables that use SpEL.
+- Only the logged lines change. The step text in the report shows the feature file as written, so keep secrets in
+  variables (`#[password]`) rather than in the step text.
+
 ## 4. Reference
 
 ### 4.1 Built-in steps
@@ -766,7 +813,8 @@ They are defined by jtest-utils ([match conditions](https://github.com/fslev/jte
 | `ScenarioVars` | `get`, `getAsString`, `put`, `putAll`, `containsVariable`, `nameSet` |
 | `ScenarioVarsUtils` | `parse(filePath, vars)`, `loadScenarioVarsFromFile`, `loadScenarioVarsFromDir`, `loadFileAsScenarioVariable` |
 | `ScenarioVarsParser` | `parse(text, vars)`: resolves `#[…]` and `#{…}` in a string |
-| `ScenarioUtils` | `log(message, args…)`: writes to the scenario report; `getScenario()` |
+| `ScenarioUtils` | `log(message, args…)`: writes to the scenario report, through the `LogTransformer` if one is set ([§3.13](#313-change-or-mask-logged-text)); `getScenario()` |
+| `LogTransformer` | `transform(text)`: implement it to change every logged line ([§3.13](#313-change-or-mask-logged-text)) |
 
 ## 5. Troubleshooting
 
